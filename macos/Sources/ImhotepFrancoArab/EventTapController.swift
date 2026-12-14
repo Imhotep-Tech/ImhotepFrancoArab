@@ -55,7 +55,6 @@ final class EventTapController {
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var currentTapIsListenOnly: Bool = false
     private var mouseMonitor: Any?
     private var activeAssertion: NSObjectProtocol?
 
@@ -89,9 +88,6 @@ final class EventTapController {
     func updateShortcut(_ shortcut: ToggleShortcut) {
         detector.shortcut = shortcut
         shortcut.save()
-        if eventTap != nil {
-            _ = installTap(active: isActive)
-        }
     }
 
     var currentShortcut: ToggleShortcut {
@@ -106,20 +102,17 @@ final class EventTapController {
                 onAccessibilityRequired?()
                 return
             }
-            if !installTap(active: true) {
+            if eventTap == nil && !start() {
                 onAccessibilityRequired?()
                 return
             }
-        } else {
-            if !buffer.isEmpty {
-                let raw = buffer
-                clearBuffer()
-                dispatchUnicodeInjection(raw)
+            if let tap = eventTap {
+                CGEvent.tapEnable(tap: tap, enable: true)
             }
-            // Drop back to listen-only (if Input Monitoring is available) when paused.
-            if eventTap != nil && !currentTapIsListenOnly && CGPreflightListenEventAccess() {
-                _ = installTap(active: false)
-            }
+        } else if !buffer.isEmpty {
+            let raw = buffer
+            clearBuffer()
+            dispatchUnicodeInjection(raw)
         }
 
         isActive = active
@@ -152,48 +145,21 @@ final class EventTapController {
 
     @discardableResult
     func start() -> Bool {
-        if eventTap != nil { return true }
-        return installTap(active: isActive)
-    }
-
-    func stop() {
-        removeMouseMonitor()
-        if let assertion = activeAssertion {
-            ProcessInfo.processInfo.endActivity(assertion)
-            activeAssertion = nil
+        if let tap = eventTap {
+            CGEvent.tapEnable(tap: tap, enable: true)
+            return true
         }
-        clearBuffer()
-        isActive = false
-        teardownTap()
-    }
 
-    // MARK: - Narrowed CGEventTap Setup (Main RunLoop)
-
-    private func narrowedMask(for shortcut: ToggleShortcut) -> CGEventMask {
-        // Strictly keyboard-only: NEVER intercept mouse clicks in CGEventTap.
-        var mask: CGEventMask = (1 << CGEventType.keyDown.rawValue)
-        if case .doublePress = shortcut {
-            mask |= (1 << CGEventType.flagsChanged.rawValue)
-        }
-        return mask
-    }
-
-    @discardableResult
-    private func installTap(active: Bool) -> Bool {
-        let useListenOnly = !active && CGPreflightListenEventAccess()
-        let options: CGEventTapOptions = useListenOnly ? .listenOnly : .defaultTap
-        let mask = narrowedMask(for: detector.shortcut)
-
-        // Reuse existing tap if mode and mask are already identical.
-        if eventTap != nil && currentTapIsListenOnly == useListenOnly {
-            // Reinstall only if shortcut mask could have changed; otherwise keep running.
-        }
+        // Narrowed keyboard-only mask (no mouse events in CGEventTap).
+        let mask: CGEventMask =
+            (1 << CGEventType.keyDown.rawValue) |
+            (1 << CGEventType.flagsChanged.rawValue)
 
         let refcon = Unmanaged.passUnretained(self).toOpaque()
-        guard let newTap = CGEvent.tapCreate(
+        guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
-            options: options,
+            options: .defaultTap,
             eventsOfInterest: mask,
             callback: { proxy, type, event, refcon in
                 guard let refcon else { return Unmanaged.passUnretained(event) }
@@ -205,28 +171,23 @@ final class EventTapController {
             return false
         }
 
-        let newSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, newTap, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), newSource, .commonModes)
-        CGEvent.tapEnable(tap: newTap, enable: true)
+        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
 
-        // Swap out the previous tap ONLY after the new one is active.
-        let oldTap = self.eventTap
-        let oldSource = self.runLoopSource
-        self.eventTap = newTap
-        self.runLoopSource = newSource
-        self.currentTapIsListenOnly = useListenOnly
-
-        if let oldTap {
-            CGEvent.tapEnable(tap: oldTap, enable: false)
-            CFMachPortInvalidate(oldTap)
-        }
-        if let oldSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), oldSource, .commonModes)
-        }
+        self.eventTap = tap
+        self.runLoopSource = source
         return true
     }
 
-    private func teardownTap() {
+    func stop() {
+        removeMouseMonitor()
+        if let assertion = activeAssertion {
+            ProcessInfo.processInfo.endActivity(assertion)
+            activeAssertion = nil
+        }
+        clearBuffer()
+        isActive = false
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: false)
             CFMachPortInvalidate(tap)
@@ -236,7 +197,6 @@ final class EventTapController {
         }
         eventTap = nil
         runLoopSource = nil
-        currentTapIsListenOnly = false
     }
 
     // MARK: - Non-Blocking Listen-Only Mouse Monitor (Active Mode Only)
@@ -304,7 +264,7 @@ final class EventTapController {
             DispatchQueue.main.async { [weak self] in
                 self?.toggleActive()
             }
-            return currentTapIsListenOnly ? Unmanaged.passUnretained(event) : nil
+            return nil
         }
 
         // 3. Fast pass-through when Franco-Arab mode is OFF
