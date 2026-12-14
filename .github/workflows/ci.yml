@@ -1,17 +1,15 @@
 name: CI Tests
 
-# Lightweight automated testing ONLY (no automated release builds to preserve monthly Actions quota).
+# Lightweight Linux Rust core tests ONLY (macOS app is built locally to preserve Actions quota).
 on:
   push:
     branches: [main]
     paths:
       - "core/**"
-      - "macos/**"
       - ".github/workflows/ci.yml"
   pull_request:
     paths:
       - "core/**"
-      - "macos/**"
       - ".github/workflows/ci.yml"
 
 concurrency:
@@ -40,30 +38,3 @@ jobs:
       - name: Run Rust unit, accuracy, learning & FFI tests
         working-directory: core
         run: cargo test
-
-  macos-swift:
-    name: macOS Swift & FFI Self-Tests
-    runs-on: macos-15
-    needs: rust-core
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            core/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('core/Cargo.toml', 'core/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Build Rust static library (imhotep-core)
-        working-directory: core
-        run: cargo build --release
-
-      - name: Run Swift ShortcutDetector & live Rust FFI self-tests
-        working-directory: macos
-        run: swift run ImhotepSelfTest
