@@ -1,9 +1,9 @@
 //! Unified Franco-Arab transliteration engine combining:
-//! 1. Curated Egyptian & MSA direct Franco mappings
-//! 2. Beam-search phonetic lookup over the Arabic Trie
-//! 3. Local user learning boosts
-//! 4. Automatic English & technical token detection
-//! 5. Deterministic rule-based fallback for unseen words/names
+//! 1. Local user custom mappings & learning boosts
+//! 2. Curated Egyptian & MSA direct Franco overrides (abbreviations & phrases)
+//! 3. Phonetic beam-search over the Arabic Trie (lexicon boost)
+//! 4. Open-vocabulary K-best phonetic beam search + Arabic character N-gram (2/3/4-gram) scorer
+//! 5. Automatic English & technical token detection
 
 use std::collections::HashMap;
 use std::fs;
@@ -14,7 +14,8 @@ use serde::Serialize;
 use crate::english::EnglishDetector;
 use crate::learning::UserLearning;
 use crate::mappings::CustomMappings;
-use crate::phonology::fallback_transliterate;
+use crate::ngram::ArabicNgramScorer;
+use crate::phonology::{fallback_transliterate, generate_candidates};
 use crate::trie::ArabicTrie;
 
 const EMBEDDED_EGYPTIAN_FRANCO: &str = include_str!("../data/egyptian_franco.tsv");
@@ -39,6 +40,7 @@ pub struct TransliterationEngine {
     /// Curated franco_lower -> list of (arabic, priority_weight)
     direct: HashMap<String, Vec<(String, u32)>>,
     trie: ArabicTrie,
+    ngram: ArabicNgramScorer,
     english: EnglishDetector,
     learning: UserLearning,
     mappings: CustomMappings,
@@ -49,6 +51,7 @@ impl TransliterationEngine {
         let mut engine = Self {
             direct: HashMap::new(),
             trie: ArabicTrie::new(),
+            ngram: ArabicNgramScorer::new(),
             english: EnglishDetector::new(),
             learning: UserLearning::new(user_dir),
             mappings: CustomMappings::new(user_dir),
@@ -102,6 +105,7 @@ impl TransliterationEngine {
                 if !arabic.contains(' ') {
                     self.trie.insert(&arabic, weight.saturating_mul(10));
                 }
+                self.ngram.observe_text(&arabic, weight.saturating_mul(10));
             }
         }
     }
@@ -120,6 +124,7 @@ impl TransliterationEngine {
                 .unwrap_or(100);
             if !word.is_empty() {
                 self.trie.insert(word, freq);
+                self.ngram.observe_text(word, freq);
             }
         }
     }
@@ -216,14 +221,32 @@ impl TransliterationEngine {
             upsert(m.word, score, "lexicon");
         }
 
-        // 4. Deterministic phonetic fallback (always ensures at least one Arabic option)
-        let fallback = fallback_transliterate(&lower, &custom_map);
-        if !fallback.is_empty() {
+        // 4. Open-vocabulary K-best phonetic beam search + Arabic character N-gram scorer
+        //    Generates plausible Arabic spellings for ANY word (names, conjugated verbs, rare slang)
+        //    even when it does not exist in any static lexicon.
+        let open_candidates = generate_candidates(&lower, (max_results * 3).max(16), &custom_map);
+        for (arabic, phonetic_cost) in open_candidates {
+            let ngram_bonus = self.ngram.score(&arabic) * 6.5;
+            let cost_penalty = phonetic_cost * 24.0;
             let learned_bonus = user_boosts
-                .get(&fallback)
+                .get(&arabic)
                 .map(|c| 35.0 + (*c as f32).ln_1p() * 15.0)
                 .unwrap_or(0.0);
-            upsert(fallback, 20.0 + learned_bonus, "phonetic");
+            let score = 52.0 - cost_penalty + ngram_bonus + learned_bonus;
+            upsert(arabic, score, "phonetic");
+        }
+
+        // 5. Deterministic safety-net fallback (only needed if input produced no beam candidates)
+        drop(upsert);
+        if scored.is_empty() {
+            let fallback = fallback_transliterate(&lower, &custom_map);
+            if !fallback.is_empty() {
+                let learned_bonus = user_boosts
+                    .get(&fallback)
+                    .map(|c| 35.0 + (*c as f32).ln_1p() * 15.0)
+                    .unwrap_or(0.0);
+                scored.insert(fallback, (20.0 + learned_bonus, "phonetic"));
+            }
         }
 
         // Sort candidates descending by score

@@ -94,6 +94,10 @@ do {
     check(custom8.candidates.first?.text == "قهوة", "FFI Custom 8 -> ق: 8ahwa -> قهوة")
     check(bridge.getCustomMappings()["8"] == "ق", "FFI getCustomMappings returns 8 -> ق")
     bridge.removeCustomMapping(franco: "8")
+
+    // Open-vocabulary unseen Egyptian conjugated verb (not in any static list)
+    let unseen = bridge.suggest("mabtklmsh", maxResults: 6)
+    check(!unseen.isEnglish && unseen.candidates.count >= 2 && unseen.candidates.contains(where: { $0.text == "مبتكلمش" }), "FFI Open-Vocab: mabtklmsh includes مبتكلمش")
 }
 
 print("Summary: \(passed) passed, \(failed) failed")

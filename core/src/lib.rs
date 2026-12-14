@@ -7,6 +7,7 @@ pub mod engine;
 pub mod english;
 pub mod learning;
 pub mod mappings;
+pub mod ngram;
 pub mod phonology;
 pub mod trie;
 
@@ -249,7 +250,10 @@ mod tests {
     #[test]
     fn test_latency_under_2ms() {
         let engine = TransliterationEngine::new(None, None);
-        let inputs = ["ezayak", "3amel", "7abibi", "el7amdulillah", "shokran", "mish", "gameel", "meeting"];
+        let inputs = [
+            "ezayak", "3amel", "7abibi", "el7amdulillah", "shokran", "mish", "gameel", "meeting",
+            "mabtklmsh", "elshare3", "mostafa", "el3arabiya",
+        ];
         let start = Instant::now();
         for _ in 0..100 {
             for w in &inputs {
@@ -281,6 +285,43 @@ mod tests {
         engine.remove_custom_mapping("8");
         let restored = engine.suggest("8alat", 5);
         assert_eq!(restored.candidates[0].text, "غلط");
+    }
+
+    #[test]
+    fn test_open_vocabulary_unseen_words() {
+        let engine = TransliterationEngine::new(None, None);
+
+        // None of these conjugated Egyptian verbs / unseen names need to be in any static list:
+        let unseen_cases = [
+            ("baktb", "بكتب"),
+            ("mabtklmsh", "مبتكلمش"),
+            ("elshare3", "الشارع"),
+            ("bassem", "باسم"),
+            ("mostafa", "مصطفى"),
+            ("el3arabiya", "العربية"),
+        ];
+
+        for (franco, expected_present) in unseen_cases {
+            let res = engine.suggest(franco, 6);
+            assert!(
+                !res.is_english,
+                "Expected unseen Franco '{}' not to be flagged as English",
+                franco
+            );
+            assert!(
+                res.candidates.len() >= 2,
+                "Expected open-vocabulary beam search to return multiple candidates for '{}', got {:?}",
+                franco,
+                res.candidates
+            );
+            assert!(
+                res.candidates.iter().any(|c| c.text == expected_present),
+                "For unseen word '{}', expected '{}' in top candidates, got {:?}",
+                franco,
+                expected_present,
+                res.candidates
+            );
+        }
     }
 
     #[test]
