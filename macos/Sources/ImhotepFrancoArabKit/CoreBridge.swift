@@ -6,6 +6,12 @@ public struct TransliterationCandidate: Codable, Equatable, Identifiable, Sendab
     public let score: Float
     public let source: String
 
+    public init(text: String, score: Float, source: String) {
+        self.text = text
+        self.score = score
+        self.source = source
+    }
+
     public var id: String { text }
 }
 
@@ -64,21 +70,26 @@ public final class CoreBridge: @unchecked Sendable {
     }
 
     public func suggest(_ input: String, maxResults: Int = 6) -> SuggestionResult {
-        lock.lock()
-        defer { lock.unlock() }
+        let fetchCount = max(maxResults, 10)
+        let decoded: SuggestionResult = {
+            lock.lock()
+            defer { lock.unlock() }
 
-        guard let cstr = input.withCString({ imhotep_engine_suggest(handle, $0, maxResults) }) else {
-            return SuggestionResult(input: input, isEnglish: false, candidates: [])
-        }
-        defer { imhotep_string_free(cstr) }
+            guard let cstr = input.withCString({ imhotep_engine_suggest(handle, $0, fetchCount) }) else {
+                return SuggestionResult(input: input, isEnglish: false, candidates: [])
+            }
+            defer { imhotep_string_free(cstr) }
 
-        let jsonString = String(cString: cstr)
-        guard let data = jsonString.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode(SuggestionResult.self, from: data)
-        else {
-            return SuggestionResult(input: input, isEnglish: false, candidates: [])
-        }
-        return decoded
+            let jsonString = String(cString: cstr)
+            guard let data = jsonString.data(using: .utf8),
+                  let parsed = try? JSONDecoder().decode(SuggestionResult.self, from: data)
+            else {
+                return SuggestionResult(input: input, isEnglish: false, candidates: [])
+            }
+            return parsed
+        }()
+
+        return ArabicDictionaryRefiner.shared.refine(decoded, maxResults: maxResults)
     }
 
     public func recordChoice(franco: String, arabic: String) {

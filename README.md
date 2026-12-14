@@ -24,10 +24,10 @@
 
 ## Key Features
 
-* **Works Everywhere System-Wide:** Native macOS menu bar app (`LSUIElement = true`, no Dock clutter) that works across browsers, Notes, Slack, VS Code, terminals, and any text field.
+* **Works Everywhere System-Wide (Zero Input Freeze):** Native macOS menu bar app (`LSUIElement = true`, no Dock clutter) that works across browsers, Notes, Slack, VS Code, terminals, and any text field. Uses a **`.listenOnly`** event tap with a narrowed shortcut-only mask when idle, and dispatches all transliteration, dictionary refinement, UI, and injection off the callback thread.
 * **Floating Candidate HUD Under Your Cursor:** Styled in the Imhotep Tech Deep Slate Navy (`#253041`) & Egyptian Gold (`#C9A65B`) palette, anchored directly beneath your text caret.
 * **Interactive Shortcut Recorder:** Supports both **key combinations** (e.g., `⌥ Space`, `⌃⇧A`) and **double-press** modifier triggers (default: `2× Right Shift`). The exact same shortcut starts and stops Franco-Arab mode.
-* **Open-Vocabulary Egyptian Arabic + MSA Engine:** Generates ranked Arabic candidates for *any* word (including unseen names, slang, and conjugated Egyptian verbs) using K-best phonetic beam search + an Arabic character N-gram (2/3/4-gram) scorer (`2`→ء/أ/ق, `3`→ع, `5`→خ, `6`→ط, `7`→ح, `8`→غ, `9`→ص, `g`→ج), boosted by local user learning.
+* **Open-Vocabulary Egyptian Arabic + Built-in macOS Arabic Dictionary:** Generates ranked Arabic candidates for *any* word (including unseen names, slang, and conjugated Egyptian verbs) using K-best phonetic beam search (`2`→ء/أ/ق, `3`→ع, `5`→خ, `6`→ط, `7`→ح, `8`→غ, `9`→ص, `g`→ج), refined offline by macOS's built-in Arabic `NSSpellChecker` dictionary and boosted by local user learning.
 * **Custom Character & Word Mappings:** Prefer `8 → ق` instead of the default `8 → غ`? Switch it in one click in Settings, or add any custom Franco → Arabic character/word mapping live.
 * **Automatic English Detection:** Recognizes common English words, URLs, emails, `camelCase`, `snake_case`, and acronyms automatically—plus `Esc` always keeps raw English/Franco for the current word.
 * **Local Personal Learning:** Learns which Arabic candidates you choose most often, stored 100% locally in `~/Library/Application Support/ImhotepFrancoArab/`.
@@ -97,7 +97,7 @@ ImhotepFrancoArab/
 ├── core/                      # Cross-platform Rust engine (imhotep-core) + C ABI
 │   ├── include/imhotep_core.h # Stable C header for Swift, C++, Rust, JNI
 │   ├── data/                  # Bundled Egyptian/MSA Franco & English lexicons
-│   └── src/                   # Open-vocab phonetic beam search, N-gram scorer, Trie, English detector, learning, mappings
+│   └── src/                   # Open-vocab phonetic beam search, Trie, English detector, learning, mappings
 ├── macos/                     # Native macOS app (Swift 6 + AppKit + SwiftUI)
 │   ├── Sources/ImhotepFrancoArabKit/ # CoreBridge FFI, ShortcutDetector, ImhotepTheme
 │   ├── Sources/ImhotepFrancoArab/    # EventTap, CaretLocator, Candidate HUD, Menu Bar, Settings

@@ -2,6 +2,7 @@
 
 import { useState, useRef, type KeyboardEvent } from "react";
 import { suggestFrancoDemo } from "@/lib/francoDemo";
+import { COPY, type SiteCopy } from "@/lib/i18n";
 
 const SAMPLE_WORDS = [
   "ezayak",
@@ -14,7 +15,11 @@ const SAMPLE_WORDS = [
   "https://imhotep-tech.com",
 ];
 
-export function InteractivePlayground() {
+export function InteractivePlayground({
+  copy = COPY.en.playground,
+}: {
+  copy?: SiteCopy["playground"];
+}) {
   const [isActive, setIsActive] = useState(true);
   const [digit8, setDigit8] = useState<"غ" | "ق">("غ");
   const [committedText, setCommittedText] = useState("إزيك يا حبيبي ");
@@ -111,10 +116,10 @@ export function InteractivePlayground() {
             type="button"
             className={`pill-toggle ${isActive ? "active" : ""}`}
             onClick={() => setIsActive((v) => !v)}
-            title="Simulate pressing your global toggle shortcut (2x Right Shift)"
+            title={copy.toggleTitle}
           >
             <span className="mono">2× ⇧</span>
-            <span>{isActive ? "ON ع" : "PAUSED"}</span>
+            <span>{isActive ? copy.activeLabel : copy.pausedLabel}</span>
           </button>
 
           <button
@@ -132,13 +137,14 @@ export function InteractivePlayground() {
       <div className="playground-body">
         <div className="editor-surface">
           <div className="committed-line arabic" dir="auto">
-            {committedText || "Start typing Franco-Arab below..."}
+            {committedText || copy.outputPlaceholder}
           </div>
 
           <div className="live-input-row">
             <input
               ref={inputRef}
               type="text"
+              dir="ltr"
               className="franco-input mono"
               value={buffer}
               onChange={(e) => {
@@ -146,11 +152,9 @@ export function InteractivePlayground() {
                 setSelectedIndex(0);
               }}
               onKeyDown={handleKeyDown}
-              aria-label="Try typing Franco-Arab words here"
+              aria-label={copy.inputPlaceholder}
               placeholder={
-                isActive
-                  ? "Type Franco (e.g. ezayak, 7abibi, 8alat) + Space..."
-                  : "Franco-Arab is PAUSED — click 2× ⇧ above to resume"
+                isActive ? copy.inputPlaceholder : copy.pausedLabel
               }
             />
             {committedText && (
@@ -163,7 +167,7 @@ export function InteractivePlayground() {
                   inputRef.current?.focus();
                 }}
               >
-                Clear
+                {copy.clearBtn}
               </button>
             )}
           </div>
@@ -224,7 +228,7 @@ export function InteractivePlayground() {
               </div>
 
               <div className="hud-footer">
-                <span>Space ↵ Commit · ↑↓ Choose · Esc Keep EN</span>
+                <span>{copy.hintKeys}</span>
                 <span style={{ color: "var(--imhotep-gold)" }}>IMHOTEP</span>
               </div>
             </div>

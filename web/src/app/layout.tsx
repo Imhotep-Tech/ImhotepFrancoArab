@@ -22,13 +22,13 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://imhotep-francoarab.vercel.app"),
-  title: "Imhotep FrancoArab — Offline Native Franco-Arab Transliteration for macOS",
+  title: "Imhotep FrancoArab — Write Arabic Without an Arabic Keyboard or Stickers",
   description:
-    "100% local, offline, system-wide Franco-Arab (Arabizi) real-time transliteration for macOS powered by a sub-2ms Rust core. Open-source project by Imhotep Tech.",
+    "Built for people without an Arabic keyboard who hate laptop stickers. 100% offline, native macOS Franco-Arab transliteration powered by a sub-2ms Rust engine + macOS built-in Arabic dictionary.",
   openGraph: {
-    title: "Imhotep FrancoArab — Imhotep Tech",
+    title: "Imhotep FrancoArab — Write Arabic Without an Arabic Keyboard or Stickers",
     description:
-      "Type Franco-Arab anywhere on macOS and see live Arabic candidates directly under your cursor. 100% offline, open source (MIT).",
+      "No Arabic keyboard? No stickers needed. Type Franco-Arab anywhere on macOS and see live Arabic candidates directly under your cursor. 100% offline, open source (MIT).",
     images: ["/logo.jpg"],
   },
 };

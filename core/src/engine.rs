@@ -1,8 +1,9 @@
 //! Unified Franco-Arab transliteration engine combining:
 //! 1. Local user custom mappings & learning boosts
-//! 2. Curated Egyptian & MSA direct Franco overrides (abbreviations & phrases)
-//! 3. Phonetic beam-search over the Arabic Trie (lexicon boost)
-//! 4. Open-vocabulary K-best phonetic beam search + Arabic character N-gram (2/3/4-gram) scorer
+//! 2. Curated Egyptian & MSA direct Franco overrides (slang, abbreviations & phrases)
+//! 3. Phonetic beam-search over the Arabic Trie (common Egyptian/MSA boost)
+//! 4. Open-vocabulary K-best phonetic beam search (generates candidates for any word;
+//!    refined on macOS by the built-in offline `NSSpellChecker` Arabic dictionary)
 //! 5. Automatic English & technical token detection
 
 use std::collections::HashMap;
@@ -14,7 +15,6 @@ use serde::Serialize;
 use crate::english::EnglishDetector;
 use crate::learning::UserLearning;
 use crate::mappings::CustomMappings;
-use crate::ngram::ArabicNgramScorer;
 use crate::phonology::{fallback_transliterate, generate_candidates};
 use crate::trie::ArabicTrie;
 
@@ -40,7 +40,6 @@ pub struct TransliterationEngine {
     /// Curated franco_lower -> list of (arabic, priority_weight)
     direct: HashMap<String, Vec<(String, u32)>>,
     trie: ArabicTrie,
-    ngram: ArabicNgramScorer,
     english: EnglishDetector,
     learning: UserLearning,
     mappings: CustomMappings,
@@ -51,7 +50,6 @@ impl TransliterationEngine {
         let mut engine = Self {
             direct: HashMap::new(),
             trie: ArabicTrie::new(),
-            ngram: ArabicNgramScorer::new(),
             english: EnglishDetector::new(),
             learning: UserLearning::new(user_dir),
             mappings: CustomMappings::new(user_dir),
@@ -105,7 +103,6 @@ impl TransliterationEngine {
                 if !arabic.contains(' ') {
                     self.trie.insert(&arabic, weight.saturating_mul(10));
                 }
-                self.ngram.observe_text(&arabic, weight.saturating_mul(10));
             }
         }
     }
@@ -124,7 +121,6 @@ impl TransliterationEngine {
                 .unwrap_or(100);
             if !word.is_empty() {
                 self.trie.insert(word, freq);
-                self.ngram.observe_text(word, freq);
             }
         }
     }
@@ -221,18 +217,18 @@ impl TransliterationEngine {
             upsert(m.word, score, "lexicon");
         }
 
-        // 4. Open-vocabulary K-best phonetic beam search + Arabic character N-gram scorer
-        //    Generates plausible Arabic spellings for ANY word (names, conjugated verbs, rare slang)
-        //    even when it does not exist in any static lexicon.
+        // 4. Open-vocabulary K-best phonetic beam search
+        //    Generates plausible Arabic spellings for ANY word (names, conjugated verbs, rare slang).
+        //    On macOS, `ArabicDictionaryRefiner` validates and enriches these against Apple's built-in
+        //    offline Arabic spellchecker (`NSSpellChecker`, language: "ar").
         let open_candidates = generate_candidates(&lower, (max_results * 3).max(16), &custom_map);
         for (arabic, phonetic_cost) in open_candidates {
-            let ngram_bonus = self.ngram.score(&arabic) * 6.5;
             let cost_penalty = phonetic_cost * 24.0;
             let learned_bonus = user_boosts
                 .get(&arabic)
                 .map(|c| 35.0 + (*c as f32).ln_1p() * 15.0)
                 .unwrap_or(0.0);
-            let score = 52.0 - cost_penalty + ngram_bonus + learned_bonus;
+            let score = 52.0 - cost_penalty + learned_bonus;
             upsert(arabic, score, "phonetic");
         }
 

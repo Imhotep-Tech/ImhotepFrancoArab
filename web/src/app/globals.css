@@ -724,3 +724,61 @@ a {
     display: none;
   }
 }
+
+/* Multilingual Switcher (EN | عربي | Franco) & Arabic RTL Support */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(26, 35, 48, 0.9);
+  border: 1px solid var(--imhotep-border);
+  gap: 2px;
+}
+
+.lang-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--imhotep-sand);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+  line-height: 1.2;
+}
+
+.lang-btn:hover {
+  color: var(--imhotep-ivory);
+}
+
+.lang-btn.active {
+  background: linear-gradient(135deg, var(--imhotep-gold), var(--imhotep-gold-bright));
+  color: var(--imhotep-navy-deep);
+}
+
+.locale-ar {
+  font-family: var(--font-arabic), "SF Arabic", "Geeza Pro", sans-serif;
+}
+
+.locale-ar h1,
+.locale-ar h2,
+.locale-ar h3,
+.locale-ar .section-kicker,
+.locale-ar .eyebrow {
+  letter-spacing: 0;
+}
+
+@media (max-width: 720px) {
+  .header-cta {
+    display: none;
+  }
+}

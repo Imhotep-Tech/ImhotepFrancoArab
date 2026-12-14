@@ -98,6 +98,13 @@ do {
     // Open-vocabulary unseen Egyptian conjugated verb (not in any static list)
     let unseen = bridge.suggest("mabtklmsh", maxResults: 6)
     check(!unseen.isEnglish && unseen.candidates.count >= 2 && unseen.candidates.contains(where: { $0.text == "مبتكلمش" }), "FFI Open-Vocab: mabtklmsh includes مبتكلمش")
+
+    // Built-in macOS NSSpellChecker Arabic dictionary refinement on unseen MSA word
+    let msaUnseen = bridge.suggest("el7okoma", maxResults: 6)
+    check(!msaUnseen.isEnglish && msaUnseen.candidates.contains(where: { $0.text == "الحكومة" || $0.text == "الحكومه" }), "macOS Arabic Dictionary: el7okoma includes الحكومة/الحكومه (got: \(msaUnseen.candidates.map(\.text)))")
+
+    let mostafa = bridge.suggest("mostafa", maxResults: 6)
+    check(!mostafa.isEnglish && mostafa.candidates.contains(where: { $0.text == "مصطفى" }), "macOS Arabic Dictionary: mostafa includes مصطفى (got: \(mostafa.candidates.map(\.text)))")
 }
 
 print("Summary: \(passed) passed, \(failed) failed")

@@ -12,7 +12,7 @@ This file gives AI coding agents (Antigravity, Claude Code, Codex, Cursor, etc.)
 | `core/include/imhotep_core.h` | **Stable C ABI header** consumed by macOS Swift (and future Windows/Linux/Android clients). | C |
 | `core/data/` | Embedded lexicons (`egyptian_franco.tsv`, `arabic_freq.tsv`, `english_common.txt`) loaded via `include_str!` with optional runtime `data_dir` override. | TSV / TXT |
 | `macos/Sources/CImhotepCore/` | Swift system library modulemap pointing to `core/include/imhotep_core.h`. | Modulemap |
-| `macos/Sources/ImhotepFrancoArabKit/` | Testable Swift library: `CoreBridge.swift`, `ShortcutModel.swift`, `ShortcutDetector.swift`, `Theme.swift`. | Swift 6 |
+| `macos/Sources/ImhotepFrancoArabKit/` | Testable Swift library: `CoreBridge.swift`, `ArabicDictionaryRefiner.swift`, `ShortcutModel.swift`, `ShortcutDetector.swift`, `Theme.swift`. | Swift 6 |
 | `macos/Sources/ImhotepFrancoArab/` | Native macOS menu bar executable (`EventTapController`, `CaretLocator`, `CandidatePanel`, `ShortcutRecorderView`, `SettingsView`, `MenuBarController`, `AppDelegate`). | Swift 6 (AppKit + SwiftUI) |
 | `macos/Sources/ImhotepSelfTest/` | Zero-dependency Swift + FFI test runner (`swift run ImhotepSelfTest`). | Swift 6 |
 | `scripts/build_macos.sh` | Builds `core` (release) + `macos` (release), assembles `dist/ImhotepFrancoArab.app`, copies icons/data, ad-hoc signs, and resets stale TCC entry. | Bash |
