@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>100% offline, native, system-wide Franco-Arab (Arabizi) real-time transliteration</strong><br />
-  Part of the <strong>Imhotep Tech</strong> open-source family.
+  Part of the <a href="https://imhotep-tech.com"><strong>Imhotep Tech</strong></a> open-source family • <a href="https://imhotep-francoarab.vercel.app"><strong>Try Live Interactive Demo ↗</strong></a>
 </p>
 
 <p align="center">
@@ -57,7 +57,7 @@
 
 ### Build & Run
 ```bash
-git clone https://github.com/imhotep-tech/ImhotepFrancoArab.git
+git clone https://github.com/Imhotep-Tech/ImhotepFrancoArab.git
 cd ImhotepFrancoArab
 
 ./scripts/build_macos.sh

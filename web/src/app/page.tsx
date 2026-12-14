@@ -2,7 +2,7 @@ import Image from "next/image";
 import { InteractivePlayground } from "@/components/InteractivePlayground";
 import { CopyCommandButton } from "@/components/CopyCommandButton";
 
-const GITHUB_REPO = "https://github.com/imhotep-tech/ImhotepFrancoArab";
+const GITHUB_REPO = "https://github.com/Imhotep-Tech/ImhotepFrancoArab";
 const GITHUB_RELEASES = `${GITHUB_REPO}/releases/latest`;
 const GITHUB_ISSUES = `${GITHUB_REPO}/issues`;
 const IMHOTEP_TECH_URL = "https://imhotep-tech.com";
