@@ -69,26 +69,28 @@ public final class CoreBridge: @unchecked Sendable {
         imhotep_engine_free(handle)
     }
 
+    /// Pure Rust FFI suggestion lookup (100% thread-safe, safe to call on background queues).
+    public func suggestRaw(_ input: String, maxResults: Int = 10) -> SuggestionResult {
+        lock.lock()
+        defer { lock.unlock() }
+
+        guard let cstr = input.withCString({ imhotep_engine_suggest(handle, $0, maxResults) }) else {
+            return SuggestionResult(input: input, isEnglish: false, candidates: [])
+        }
+        defer { imhotep_string_free(cstr) }
+
+        let jsonString = String(cString: cstr)
+        guard let data = jsonString.data(using: .utf8),
+              let parsed = try? JSONDecoder().decode(SuggestionResult.self, from: data)
+        else {
+            return SuggestionResult(input: input, isEnglish: false, candidates: [])
+        }
+        return parsed
+    }
+
     public func suggest(_ input: String, maxResults: Int = 6) -> SuggestionResult {
         let fetchCount = max(maxResults, 10)
-        let decoded: SuggestionResult = {
-            lock.lock()
-            defer { lock.unlock() }
-
-            guard let cstr = input.withCString({ imhotep_engine_suggest(handle, $0, fetchCount) }) else {
-                return SuggestionResult(input: input, isEnglish: false, candidates: [])
-            }
-            defer { imhotep_string_free(cstr) }
-
-            let jsonString = String(cString: cstr)
-            guard let data = jsonString.data(using: .utf8),
-                  let parsed = try? JSONDecoder().decode(SuggestionResult.self, from: data)
-            else {
-                return SuggestionResult(input: input, isEnglish: false, candidates: [])
-            }
-            return parsed
-        }()
-
+        let decoded = suggestRaw(input, maxResults: fetchCount)
         return ArabicDictionaryRefiner.shared.refine(decoded, maxResults: maxResults)
     }
 
