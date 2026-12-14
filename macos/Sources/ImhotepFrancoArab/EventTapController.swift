@@ -115,15 +115,27 @@ private final class EventTapRunner: @unchecked Sendable {
     }
 
     /// Switches between `.listenOnly` (idle) and `.defaultTap` (active), or updates the narrowed event mask.
-    func reconfigure(active: Bool, shortcut: ToggleShortcut) {
+    /// Calls `completion` with `true` if the new tap was installed, or `false` if macOS rejected it.
+    func reconfigure(
+        active: Bool,
+        shortcut: ToggleShortcut,
+        completion: (@Sendable (Bool) -> Void)? = nil
+    ) {
         stateLock.lock()
         let rl = self.runLoop
         stateLock.unlock()
-        guard let rl else { return }
+        guard let rl else {
+            completion?(false)
+            return
+        }
 
         CFRunLoopPerformBlock(rl, CFRunLoopMode.commonModes.rawValue) { [weak self] in
-            guard let self else { return }
-            _ = self.installTapOnCurrentRunLoop(active: active, shortcut: shortcut)
+            guard let self else {
+                completion?(false)
+                return
+            }
+            let ok = self.installTapOnCurrentRunLoop(active: active, shortcut: shortcut)
+            completion?(ok)
         }
         CFRunLoopWakeUp(rl)
     }
@@ -166,8 +178,6 @@ private final class EventTapRunner: @unchecked Sendable {
 
     @discardableResult
     private func installTapOnCurrentRunLoop(active: Bool, shortcut: ToggleShortcut) -> Bool {
-        teardownTapOnCurrentRunLoop()
-
         stateLock.lock()
         let stopped = isStopped
         stateLock.unlock()
@@ -178,7 +188,9 @@ private final class EventTapRunner: @unchecked Sendable {
         let options: CGEventTapOptions = active ? .defaultTap : .listenOnly
         let refcon = Unmanaged.passUnretained(self).toOpaque()
 
-        guard let tap = CGEvent.tapCreate(
+        // Create the new tap BEFORE tearing down the old one so a failed upgrade
+        // (e.g. missing Accessibility) never kills the existing tap or exits CFRunLoopRun().
+        guard let newTap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
             options: options,
@@ -197,14 +209,24 @@ private final class EventTapRunner: @unchecked Sendable {
             return false
         }
 
-        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
+        let newSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, newTap, 0)
+        CFRunLoopAddSource(CFRunLoopGetCurrent(), newSource, .commonModes)
+        CGEvent.tapEnable(tap: newTap, enable: true)
 
         stateLock.lock()
-        self.eventTap = tap
-        self.runLoopSource = source
+        let oldTap = self.eventTap
+        let oldSource = self.runLoopSource
+        self.eventTap = newTap
+        self.runLoopSource = newSource
         stateLock.unlock()
+
+        if let oldTap {
+            CGEvent.tapEnable(tap: oldTap, enable: false)
+            CFMachPortInvalidate(oldTap)
+        }
+        if let oldSource {
+            CFRunLoopRemoveSource(CFRunLoopGetCurrent(), oldSource, .commonModes)
+        }
         return true
     }
 
@@ -354,7 +376,18 @@ final class EventTapController {
         }
 
         // Switch tap between `.defaultTap` (active) and `.listenOnly` (idle/background).
-        runner?.reconfigure(active: active, shortcut: shortcut)
+        if runner == nil {
+            _ = start()
+        }
+        runner?.reconfigure(active: active, shortcut: shortcut) { [weak self] succeeded in
+            guard !succeeded, active else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isActive else { return }
+                // Active .defaultTap failed (usually Accessibility permission missing/reset).
+                // Revert cleanly instead of silently pretending to be active.
+                self.setActive(false, showToast: false)
+            }
+        }
 
         onActiveStateChanged?(active)
         if showToast {

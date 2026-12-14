@@ -38,7 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.menuBar = MenuBarController(core: core, eventTap: eventTap)
 
-        if !eventTap.start() {
+        let started = AXIsProcessTrusted() && eventTap.start()
+        if !started {
             // Prompt Accessibility permission & open Settings so user sees clear instructions
             menuBar.openSettings()
             accessibilityPollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
