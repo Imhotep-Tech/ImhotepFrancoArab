@@ -1,0 +1,27 @@
+{
+  "macos": {
+    "version": "0.1.1",
+    "build": 2,
+    "tagPrefix": "macos-v"
+  },
+  "windows": {
+    "version": "0.0.0",
+    "build": 0,
+    "tagPrefix": "windows-v"
+  },
+  "linux": {
+    "version": "0.0.0",
+    "build": 0,
+    "tagPrefix": "linux-v"
+  },
+  "android": {
+    "version": "0.0.0",
+    "build": 0,
+    "tagPrefix": "android-v"
+  },
+  "core": {
+    "version": "0.1.0",
+    "build": 1,
+    "tagPrefix": "core-v"
+  }
+}

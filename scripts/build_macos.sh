@@ -8,6 +8,25 @@ CONTENTS_DIR="$BUNDLE_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
+# Optional auto-increment: `./scripts/build_macos.sh --bump` (or `--bump=minor` / `--bump=major`)
+for arg in "$@"; do
+  case "$arg" in
+    --bump)
+      echo "==> Auto-incrementing macOS patch version in versions.json..."
+      "$ROOT_DIR/scripts/bump_version.sh" macos patch
+      ;;
+    --bump=*)
+      BUMP_PART="${arg#--bump=}"
+      echo "==> Auto-incrementing macOS ${BUMP_PART} version in versions.json..."
+      "$ROOT_DIR/scripts/bump_version.sh" macos "$BUMP_PART"
+      ;;
+  esac
+done
+
+APP_VERSION="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["macos"]["version"])' "$ROOT_DIR/versions.json" 2>/dev/null || echo "0.1.0")"
+APP_BUILD="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["macos"]["build"])' "$ROOT_DIR/versions.json" 2>/dev/null || echo "1")"
+echo "==> Building ${APP_NAME} for macOS v${APP_VERSION} (build ${APP_BUILD})..."
+
 echo "==> [1/4] Building Rust core (imhotep-core) in release mode..."
 (cd "$ROOT_DIR/core" && cargo build --release)
 
@@ -33,7 +52,7 @@ if [[ -f "$ROOT_DIR/assets/logo.png" ]]; then
   cp "$ROOT_DIR/assets/logo.png" "$RESOURCES_DIR/logo.png"
 fi
 
-cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
+cat > "$CONTENTS_DIR/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -55,9 +74,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>${APP_VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${APP_BUILD}</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>

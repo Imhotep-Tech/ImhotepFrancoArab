@@ -14,8 +14,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# 1. Build (and sign) the .app bundle
-"$ROOT_DIR/scripts/build_macos.sh"
+# 1. Build (and sign) the .app bundle (forwards optional --bump / --bump=minor|major)
+"$ROOT_DIR/scripts/build_macos.sh" "$@"
+
+APP_VERSION="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["macos"]["version"])' "$ROOT_DIR/versions.json" 2>/dev/null || echo "0.1.0")"
+VERSIONED_DMG_PATH="$ROOT_DIR/dist/${APP_NAME}-macOS-v${APP_VERSION}.dmg"
 
 if [[ ! -d "$BUNDLE_DIR" ]]; then
   echo "Error: $BUNDLE_DIR not found."
@@ -97,6 +100,10 @@ else
   echo "      DEVELOPER_ID=\"Developer ID Application: ...\" NOTARY_PROFILE=\"...\" ./scripts/build_dmg.sh"
 fi
 
+cp -f "$DMG_PATH" "$VERSIONED_DMG_PATH"
+
 echo ""
-echo "DMG ready: $DMG_PATH"
-ls -lh "$DMG_PATH"
+echo "DMG ready (macOS v${APP_VERSION}, release tag: macos-v${APP_VERSION}):"
+echo "  - $VERSIONED_DMG_PATH"
+echo "  - $DMG_PATH"
+ls -lh "$VERSIONED_DMG_PATH" "$DMG_PATH"

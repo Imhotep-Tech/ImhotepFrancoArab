@@ -12,11 +12,13 @@ This file gives AI coding agents (Antigravity, Claude Code, Codex, Cursor, etc.)
 | `core/include/imhotep_core.h` | **Stable C ABI header** consumed by macOS Swift (and future Windows/Linux/Android clients). | C |
 | `core/data/` | Embedded lexicons (`egyptian_franco.tsv`, `arabic_freq.tsv`, `english_common.txt`) loaded via `include_str!` with optional runtime `data_dir` override. | TSV / TXT |
 | `macos/Sources/CImhotepCore/` | Swift system library modulemap pointing to `core/include/imhotep_core.h`. | Modulemap |
-| `macos/Sources/ImhotepFrancoArabKit/` | Testable Swift library: `CoreBridge.swift`, `ArabicDictionaryRefiner.swift`, `ShortcutModel.swift`, `ShortcutDetector.swift`, `Theme.swift`. | Swift 6 |
+| `macos/Sources/ImhotepFrancoArabKit/` | Testable Swift library: `CoreBridge.swift`, `ArabicDictionaryRefiner.swift`, `UpdateChecker.swift`, `ShortcutModel.swift`, `ShortcutDetector.swift`, `Theme.swift`. | Swift 6 |
 | `macos/Sources/ImhotepFrancoArab/` | Native macOS menu bar executable (`EventTapController`, `CaretLocator`, `CandidatePanel`, `ShortcutRecorderView`, `SettingsView`, `MenuBarController`, `AppDelegate`). | Swift 6 (AppKit + SwiftUI) |
 | `macos/Sources/ImhotepSelfTest/` | Zero-dependency Swift + FFI test runner (`swift run ImhotepSelfTest`). | Swift 6 |
-| `scripts/build_macos.sh` | Builds `core` (release) + `macos` (release), assembles `dist/ImhotepFrancoArab.app`, copies icons/data, signs (Developer ID if `DEVELOPER_ID` is set, otherwise ad-hoc), and resets stale TCC entry. | Bash |
-| `scripts/build_dmg.sh` | Packages `dist/ImhotepFrancoArab.app` + `/Applications` drag-and-drop link into a compressed `dist/ImhotepFrancoArab-macOS.dmg`, with optional Developer ID signing & `notarytool` notarization/stapling. | Bash |
+| `versions.json` | Independent per-platform semantic versions & build numbers (`macos`, `windows`, `linux`, `android`, `core`) with platform release tag prefixes (`macos-v`, `windows-v`, `linux-v`, `android-v`). | JSON |
+| `scripts/bump_version.sh` | Auto-increments a single platform's version in `versions.json` (`./scripts/bump_version.sh <platform> [patch\|minor\|major]`). | Bash / Python |
+| `scripts/build_macos.sh` | Builds `core` (release) + `macos` (release), reads `macos` version from `versions.json` (supports `--bump`), assembles `dist/ImhotepFrancoArab.app`, signs, and resets stale TCC entry. | Bash |
+| `scripts/build_dmg.sh` | Packages `dist/ImhotepFrancoArab.app` + `/Applications` drag-and-drop link into `dist/ImhotepFrancoArab-macOS-v<ver>.dmg` (supports `--bump`), with optional Developer ID signing & `notarytool` notarization/stapling. | Bash |
 | `web/` | Interactive marketing & download website (Next.js App Router, deployed to Vercel under the **Imhotep Tech** team). | TypeScript / Next.js |
 | `assets/` | `logo.png` (1024×1024) and `AppIcon.icns` (Retina macOS iconset). | PNG / ICNS |
 
@@ -24,7 +26,8 @@ This file gives AI coding agents (Antigravity, Claude Code, Codex, Cursor, etc.)
 
 ## 2. Architecture Invariants (Do Not Break)
 
-1. **100% Offline & Local:** Never add network calls, telemetry, or cloud API dependencies to `core/` or any OS client.
+1. **100% Offline & Local Core:** Never add network calls, telemetry, or cloud API dependencies to `core/`. OS shells may only perform an **explicitly user-initiated** GitHub Releases update check (`UpdateChecker.swift` on macOS), filtered strictly to that platform's tag prefix (`macos-v*`, `windows-v*`, `linux-v*`, `android-v*`).
+2. **Independent Per-Platform Versioning:** Every platform (`macos`, `windows`, `linux`, `android`) versions and releases independently in `versions.json` (using `./scripts/bump_version.sh <platform> [patch|minor|major]` or `./scripts/build_dmg.sh --bump`). Never bump another platform's version when releasing only one OS.
 2. **All Linguistic Logic Lives in `core/`:** Phonology rules, Trie search, English auto-detection, local user learning, and custom mappings must live in Rust (`core/src/`), **never** duplicated in Swift/Windows/Linux UI code.
 3. **Sub-2ms Latency Budget:** `imhotep_engine_suggest()` runs on every keystroke. Keep `test_latency_under_2ms` passing.
 4. **C FFI Memory Ownership:**

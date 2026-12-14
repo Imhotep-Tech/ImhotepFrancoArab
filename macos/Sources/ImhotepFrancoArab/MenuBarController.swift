@@ -63,6 +63,10 @@ final class MenuBarController: NSObject {
         settingsItem.target = self
         menu.addItem(settingsItem)
 
+        let updateItem = NSMenuItem(title: "Check for Updates...", action: #selector(checkForUpdatesFromMenu), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
+
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: "Quit Imhotep FrancoArab", action: #selector(quitApp), keyEquivalent: "q")
@@ -94,6 +98,11 @@ final class MenuBarController: NSObject {
 
     func refreshAccessibilityUI() {
         settingsVM?.refreshAccessibility()
+    }
+
+    @objc private func checkForUpdatesFromMenu() {
+        openSettings()
+        settingsVM?.checkForUpdates()
     }
 
     @objc func openSettings() {

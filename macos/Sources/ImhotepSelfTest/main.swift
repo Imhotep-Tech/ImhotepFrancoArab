@@ -107,5 +107,42 @@ do {
     check(!mostafa.isEnglish && mostafa.candidates.contains(where: { $0.text == "مصطفى" }), "macOS Arabic Dictionary: mostafa includes مصطفى (got: \(mostafa.candidates.map(\.text)))")
 }
 
+// 6. Per-platform GitHub Releases UpdateChecker (macOS ignores Windows/Linux releases)
+do {
+    let releases = [
+        GitHubRelease(
+            tagName: "windows-v9.9.9",
+            name: "Windows v9.9.9",
+            htmlUrl: "https://github.com/Imhotep-Tech/ImhotepFrancoArab/releases/tag/windows-v9.9.9",
+            assets: [GitHubReleaseAsset(name: "ImhotepFrancoArab-Windows.exe", browserDownloadUrl: "https://example.com/win.exe")]
+        ),
+        GitHubRelease(
+            tagName: "linux-v5.0.0",
+            name: "Linux v5.0.0",
+            htmlUrl: "https://github.com/Imhotep-Tech/ImhotepFrancoArab/releases/tag/linux-v5.0.0"
+        ),
+        GitHubRelease(
+            tagName: "macos-v0.1.2",
+            name: "macOS v0.1.2",
+            htmlUrl: "https://github.com/Imhotep-Tech/ImhotepFrancoArab/releases/tag/macos-v0.1.2",
+            assets: [GitHubReleaseAsset(name: "ImhotepFrancoArab-macOS-v0.1.2.dmg", browserDownloadUrl: "https://example.com/mac.dmg")]
+        ),
+        GitHubRelease(
+            tagName: "v0.1.0",
+            name: "v0.1.0",
+            htmlUrl: "https://github.com/Imhotep-Tech/ImhotepFrancoArab/releases/tag/v0.1.0"
+        ),
+    ]
+
+    let latestMac = UpdateChecker.latestRelease(in: releases, platformPrefix: "macos-v")
+    check(latestMac?.version == "0.1.2", "UpdateChecker picks macos-v0.1.2 and ignores windows-v9.9.9 / linux-v5.0.0")
+    check(latestMac?.downloadURL.absoluteString == "https://example.com/mac.dmg", "UpdateChecker prefers .dmg asset URL")
+    check(UpdateChecker.isNewer("0.1.2", than: "0.1.0"), "UpdateChecker semver: 0.1.2 > 0.1.0")
+    check(!UpdateChecker.isNewer("0.1.0", than: "0.1.2"), "UpdateChecker semver: 0.1.0 !> 0.1.2")
+
+    let latestWin = UpdateChecker.latestRelease(in: releases, platformPrefix: "windows-v", allowLegacyBareV: false)
+    check(latestWin?.version == "9.9.9", "UpdateChecker independently resolves windows-v9.9.9 for Windows")
+}
+
 print("Summary: \(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

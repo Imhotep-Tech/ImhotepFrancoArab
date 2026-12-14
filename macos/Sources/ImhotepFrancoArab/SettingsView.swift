@@ -19,6 +19,11 @@ final class SettingsViewModel: ObservableObject {
     @Published var launchAtLogin: Bool
     @Published var clearedBanner: Bool = false
 
+    // GitHub Releases Update Check (user-initiated, macOS-scoped `macos-v*`)
+    @Published var isCheckingUpdate: Bool = false
+    @Published var updateStatusText: String? = nil
+    @Published var availableRelease: ReleaseInfo? = nil
+
     // Custom Mappings state
     @Published var customMappings: [CustomMappingItem] = []
     @Published var digit8UsesQaf: Bool = false
@@ -89,6 +94,35 @@ final class SettingsViewModel: ObservableObject {
     func stopPolling() {
         pollTimer?.invalidate()
         pollTimer = nil
+    }
+
+    func checkForUpdates() {
+        guard !isCheckingUpdate else { return }
+        isCheckingUpdate = true
+        updateStatusText = "Checking GitHub Releases..."
+        availableRelease = nil
+
+        Task { @MainActor [weak self] in
+            let outcome = await UpdateChecker.checkForUpdates()
+            guard let self else { return }
+            self.isCheckingUpdate = false
+            switch outcome {
+            case let .updateAvailable(info):
+                self.availableRelease = info
+                self.updateStatusText = "New macOS version v\(info.version) is available!"
+            case let .upToDate(currentVersion):
+                self.availableRelease = nil
+                self.updateStatusText = "You're up to date (v\(currentVersion))."
+            case let .failed(message):
+                self.availableRelease = nil
+                self.updateStatusText = message
+            }
+        }
+    }
+
+    func openAvailableReleaseDownload() {
+        guard let url = availableRelease?.downloadURL else { return }
+        NSWorkspace.shared.open(url)
     }
 
     func reloadMappings() {
@@ -536,6 +570,38 @@ struct SettingsView: View {
                             .font(.system(size: 11.5))
                             .foregroundColor(ImhotepTheme.sand)
                         }
+
+                        Rectangle()
+                            .frame(height: 1)
+                            .foregroundColor(.clear)
+                            .background(ImhotepTheme.gold.opacity(0.2))
+                            .padding(.vertical, 2)
+
+                        HStack(spacing: 10) {
+                            Button(vm.isCheckingUpdate ? "Checking..." : "Check for Updates") {
+                                vm.checkForUpdates()
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(ImhotepTheme.gold)
+                            .disabled(vm.isCheckingUpdate)
+
+                            if let status = vm.updateStatusText {
+                                Text(status)
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundColor(vm.availableRelease != nil ? ImhotepTheme.goldBright : ImhotepTheme.sand)
+                                    .lineLimit(2)
+                            }
+
+                            Spacer()
+
+                            if vm.availableRelease != nil {
+                                Button("Download") {
+                                    vm.openAvailableReleaseDownload()
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(ImhotepTheme.gold)
+                            }
+                        }
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -563,7 +629,7 @@ struct SettingsView: View {
                     .font(.system(size: 10.5))
                     .foregroundColor(ImhotepTheme.sand)
                 Spacer()
-                Text("v0.1.0 • MIT")
+                Text("v\(UpdateChecker.currentAppVersion) • MIT")
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundColor(ImhotepTheme.gold.opacity(0.85))
             }
