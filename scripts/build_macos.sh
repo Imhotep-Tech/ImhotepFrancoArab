@@ -95,8 +95,9 @@ if [[ -n "${DEVELOPER_ID:-}" ]]; then
 else
   echo "==> [4/4] Ad-hoc code signing ${BUNDLE_DIR}..."
   codesign --force --deep --sign - "$BUNDLE_DIR"
-  # Clear stale ad-hoc Accessibility TCC entry so macOS doesn't silently reject the rebuilt binary
+  # Clear stale ad-hoc Accessibility & Input Monitoring TCC entries so macOS doesn't silently reject the rebuilt binary
   tccutil reset Accessibility tech.imhotep.francoarab >/dev/null 2>&1 || true
+  tccutil reset ListenEvent tech.imhotep.francoarab >/dev/null 2>&1 || true
 fi
 
 echo ""

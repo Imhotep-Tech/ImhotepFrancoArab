@@ -55,8 +55,6 @@ final class EventTapController {
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var mouseMonitor: Any?
-    private var activeAssertion: NSObjectProtocol?
 
     private(set) var isActive: Bool = false
     var autoEnglishEnabled: Bool = true
@@ -117,22 +115,6 @@ final class EventTapController {
 
         isActive = active
 
-        if active {
-            if activeAssertion == nil {
-                activeAssertion = ProcessInfo.processInfo.beginActivity(
-                    options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
-                    reason: "Imhotep FrancoArab active transliteration session"
-                )
-            }
-            installListenOnlyMouseMonitor()
-        } else {
-            removeMouseMonitor()
-            if let assertion = activeAssertion {
-                ProcessInfo.processInfo.endActivity(assertion)
-                activeAssertion = nil
-            }
-        }
-
         onActiveStateChanged?(active)
         if showToast {
             toast.show(active: active)
@@ -181,11 +163,6 @@ final class EventTapController {
     }
 
     func stop() {
-        removeMouseMonitor()
-        if let assertion = activeAssertion {
-            ProcessInfo.processInfo.endActivity(assertion)
-            activeAssertion = nil
-        }
         clearBuffer()
         isActive = false
         if let tap = eventTap {
@@ -197,25 +174,6 @@ final class EventTapController {
         }
         eventTap = nil
         runLoopSource = nil
-    }
-
-    // MARK: - Non-Blocking Listen-Only Mouse Monitor (Active Mode Only)
-
-    private func installListenOnlyMouseMonitor() {
-        guard mouseMonitor == nil else { return }
-        mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, !self.buffer.isEmpty else { return }
-                self.commitCurrentCandidate(appendSpace: false)
-            }
-        }
-    }
-
-    private func removeMouseMonitor() {
-        if let monitor = mouseMonitor {
-            NSEvent.removeMonitor(monitor)
-            mouseMonitor = nil
-        }
     }
 
     // MARK: - Ultra-Fast CGEventTap Callback (<0.05 ms — Zero Heavy Work Inside!)
