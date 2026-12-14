@@ -23,3 +23,4 @@ If you discover a security or privacy vulnerability (for example, a memory safet
 3. Include a clear description, affected component (`core/`, `macos/`, `web/`), steps to reproduce, and any suggested mitigation.
 
 We will acknowledge reports within 72 hours and coordinate a fix before public disclosure.
+
