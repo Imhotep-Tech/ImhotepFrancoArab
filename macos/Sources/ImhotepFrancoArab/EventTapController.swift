@@ -21,19 +21,17 @@ private final class AtomicBoolFlag: @unchecked Sendable {
     }
 }
 
-/// Global macOS keystroke controller powered by `CGEventTap` on the main RunLoop,
-/// with all heavy work moved off the tap callback:
+/// Global macOS keystroke controller designed for **zero background input freezes**:
 ///
-/// - **Narrowed keyboard-only mask:** Only `keyDown` (plus `flagsChanged` when using a double-press
-///   modifier shortcut). Mouse clicks (`leftMouseDown`) are NEVER in `CGEventTap`; click-outside
-///   commits use a non-blocking `NSEvent` global monitor only while actively composing.
-/// - **Listen-only when idle (when Input Monitoring is granted):** Uses `.listenOnly` while paused
-///   if `CGPreflightListenEventAccess()` is true; otherwise uses an ultra-fast (<0.01 ms) pass-through
-///   so Accessibility-only setups always receive the toggle shortcut reliably.
-/// - **Zero heavy work inside the callback:** The callback only updates in-memory buffer/selection
-///   state (<0.05 ms) and immediately returns to WindowServer. Rust FFI, macOS `NSSpellChecker`
-///   refinement, `AXUIElement` caret lookup, SwiftUI HUD rendering, disk I/O, and synthetic Unicode
-///   injection all execute asynchronously off the callback.
+/// - **Idle / Paused (`isActive == false`):** `CGEventTap` is **disabled** (`tapEnable = false`),
+///   so WindowServer NEVER blocks waiting on this process in the background. The toggle shortcut
+///   (`2× Right Shift` or custom combo) is watched by passive, non-blocking `NSEvent` global/local
+///   monitors (which work with Accessibility permission alone and never freeze system input).
+/// - **Active Composing (`isActive == true`):** Enables the narrowed keyboard-only `.defaultTap`
+///   (`keyDown | flagsChanged`, zero mouse events) and holds a `.latencyCritical` activity assertion
+///   to prevent App Nap while actively typing. All heavy work (Rust FFI, `NSSpellChecker`,
+///   `AXUIElement` caret lookup, SwiftUI HUD, disk I/O, and Unicode injection) runs asynchronously
+///   off the tap callback.
 @MainActor
 final class EventTapController {
     private let core: CoreBridge
@@ -55,6 +53,9 @@ final class EventTapController {
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private var idleGlobalMonitor: Any?
+    private var idleLocalMonitor: Any?
+    private var activeAssertion: NSObjectProtocol?
 
     private(set) var isActive: Bool = false
     var autoEnglishEnabled: Bool = true
@@ -100,17 +101,35 @@ final class EventTapController {
                 onAccessibilityRequired?()
                 return
             }
-            if eventTap == nil && !start() {
+            if eventTap == nil && !createEventTap(enabled: true) {
                 onAccessibilityRequired?()
                 return
+            }
+            removeIdleShortcutMonitors()
+            if activeAssertion == nil {
+                activeAssertion = ProcessInfo.processInfo.beginActivity(
+                    options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+                    reason: "Imhotep FrancoArab active transliteration session"
+                )
             }
             if let tap = eventTap {
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
-        } else if !buffer.isEmpty {
-            let raw = buffer
-            clearBuffer()
-            dispatchUnicodeInjection(raw)
+        } else {
+            if !buffer.isEmpty {
+                let raw = buffer
+                clearBuffer()
+                dispatchUnicodeInjection(raw)
+            }
+            // Disable the blocking CGEventTap while paused so WindowServer NEVER stalls on us.
+            if let tap = eventTap {
+                CGEvent.tapEnable(tap: tap, enable: false)
+            }
+            if let assertion = activeAssertion {
+                ProcessInfo.processInfo.endActivity(assertion)
+                activeAssertion = nil
+            }
+            installIdleShortcutMonitors()
         }
 
         isActive = active
@@ -127,11 +146,100 @@ final class EventTapController {
 
     @discardableResult
     func start() -> Bool {
-        if let tap = eventTap {
-            CGEvent.tapEnable(tap: tap, enable: true)
-            return true
+        if eventTap == nil {
+            guard createEventTap(enabled: isActive) else {
+                return false
+            }
         }
+        if isActive {
+            removeIdleShortcutMonitors()
+            if let tap = eventTap {
+                CGEvent.tapEnable(tap: tap, enable: true)
+            }
+        } else {
+            if let tap = eventTap {
+                CGEvent.tapEnable(tap: tap, enable: false)
+            }
+            installIdleShortcutMonitors()
+        }
+        return true
+    }
 
+    func stop() {
+        removeIdleShortcutMonitors()
+        if let assertion = activeAssertion {
+            ProcessInfo.processInfo.endActivity(assertion)
+            activeAssertion = nil
+        }
+        clearBuffer()
+        isActive = false
+        if let tap = eventTap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            CFMachPortInvalidate(tap)
+        }
+        if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        eventTap = nil
+        runLoopSource = nil
+    }
+
+    // MARK: - Passive Non-Blocking Idle Shortcut Monitors (Zero Input Freeze When Paused)
+
+    private func installIdleShortcutMonitors() {
+        if idleGlobalMonitor == nil {
+            idleGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
+                Task { @MainActor in
+                    self?.handlePassiveShortcutEvent(event)
+                }
+            }
+        }
+        if idleLocalMonitor == nil {
+            idleLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
+                self?.handlePassiveShortcutEvent(event)
+                return event
+            }
+        }
+    }
+
+    private func removeIdleShortcutMonitors() {
+        if let monitor = idleGlobalMonitor {
+            NSEvent.removeMonitor(monitor)
+            idleGlobalMonitor = nil
+        }
+        if let monitor = idleLocalMonitor {
+            NSEvent.removeMonitor(monitor)
+            idleLocalMonitor = nil
+        }
+    }
+
+    private func handlePassiveShortcutEvent(_ event: NSEvent) {
+        guard !isActive, !isRecordingShortcut else { return }
+        let flags = Self.cgFlags(from: event.modifierFlags)
+        let keyCode = event.keyCode
+
+        if event.type == .flagsChanged {
+            if detector.handleFlagsChanged(keyCode: keyCode, flags: flags) {
+                toggleActive()
+            }
+        } else if event.type == .keyDown {
+            if detector.handleKeyDown(keyCode: keyCode, flags: flags) {
+                toggleActive()
+            }
+        }
+    }
+
+    private static func cgFlags(from modifiers: NSEvent.ModifierFlags) -> CGEventFlags {
+        var out: CGEventFlags = []
+        if modifiers.contains(.shift) { out.insert(.maskShift) }
+        if modifiers.contains(.control) { out.insert(.maskControl) }
+        if modifiers.contains(.option) { out.insert(.maskAlternate) }
+        if modifiers.contains(.command) { out.insert(.maskCommand) }
+        return out
+    }
+
+    @discardableResult
+    private func createEventTap(enabled: Bool) -> Bool {
         // Narrowed keyboard-only mask (no mouse events in CGEventTap).
         let mask: CGEventMask =
             (1 << CGEventType.keyDown.rawValue) |
@@ -155,25 +263,11 @@ final class EventTapController {
 
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
+        CGEvent.tapEnable(tap: tap, enable: enabled)
 
         self.eventTap = tap
         self.runLoopSource = source
         return true
-    }
-
-    func stop() {
-        clearBuffer()
-        isActive = false
-        if let tap = eventTap {
-            CGEvent.tapEnable(tap: tap, enable: false)
-            CFMachPortInvalidate(tap)
-        }
-        if let source = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
-        }
-        eventTap = nil
-        runLoopSource = nil
     }
 
     // MARK: - Ultra-Fast CGEventTap Callback (<0.05 ms — Zero Heavy Work Inside!)

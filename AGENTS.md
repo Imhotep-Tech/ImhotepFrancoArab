@@ -49,7 +49,14 @@ This project is designed to build with **Apple Command Line Tools alone** (no fu
 * **Do NOT rely on `XCTest` or `Swift Testing` (`@Test`) for `macos/`:** Command Line Tools does not ship `XCTest.framework` or `TestingMacros`. Add Swift tests to `macos/Sources/ImhotepSelfTest/main.swift` and run `swift run ImhotepSelfTest`.
 * **Build Order Matters:** Always run `cd core && cargo build --release` **before** building or testing `macos/`, because `Package.swift` links `../core/target/release/libimhotep_core.a`.
 * **BiDi (RTL/LTR) Safety in UI:** Never concatenate multiple Arabic letters and Latin digits with arrows in a single `Text(...)` string—Unicode BiDi will scramble their order. Render each pair in its own `HStack` / `RuleChip`.
-* **Accessibility / TCC:** Ad-hoc `codesign --sign -` changes the binary's CDHash on each rebuild. `scripts/build_macos.sh` automatically runs `tccutil reset Accessibility tech.imhotep.francoarab`.
+* **Accessibility & Input Monitoring TCC (`tccutil`):** Ad-hoc `codesign --sign -` changes the binary's CDHash on each rebuild. `scripts/build_macos.sh` automatically runs `tccutil reset Accessibility tech.imhotep.francoarab` **and** `tccutil reset ListenEvent tech.imhotep.francoarab`. Never leave a stale `ListenEvent` (Input Monitoring) entry or macOS will deliver `flagsChanged` while silently withholding `keyDown`.
+* **Zero-Freeze `CGEventTap` Rules (CRITICAL — Do Not Break):**
+  * **NEVER leave a `.defaultTap` `CGEventTap` enabled while paused/idle (`isActive == false`):** Leaving a blocking `.defaultTap` enabled in the background causes macOS App Nap / WindowServer to freeze system-wide keyboard & mouse input after a while. Always call `CGEvent.tapEnable(tap: tap, enable: false)` when paused and use **passive, non-blocking `NSEvent.addGlobalMonitorForEvents` / `addLocalMonitorForEvents`** to detect the toggle shortcut (`2× Right Shift` or custom combo) while idle.
+  * **NEVER use `CGEventTapOptions.listenOnly`:** Calling `CGEvent.tapCreate(options: .listenOnly)` registers the app in macOS's `ListenEvent` (Input Monitoring) TCC database, which silently blocks `keyDown` on Accessibility-only setups.
+  * **NEVER include `leftMouseDown` in `CGEventTap`'s event mask:** Keep `CGEventTap` strictly keyboard-only (`keyDown | flagsChanged`).
+  * **NEVER run heavy work synchronously inside `handleTapCallback`:** Keep the callback `<0.05 ms`. Dispatch Rust FFI (`core.suggestRaw`) and disk writes (`recordChoice`) to `workerQueue`, synthetic `CGEvent.post` to `injectQueue`, and AppKit `NSSpellChecker` (`ArabicDictionaryRefiner`) + `AXUIElement`/`CandidatePanel` UI updates to `DispatchQueue.main.async`.
+  * **Hold a `.latencyCritical` `ProcessInfo.beginActivity` assertion ONLY while `isActive == true`** (preventing App Nap during active typing) and end it immediately when paused.
+  * **Always call `NSSpellChecker.shared` on the Main Thread** (never from a background `DispatchQueue`).
 
 ---
 
