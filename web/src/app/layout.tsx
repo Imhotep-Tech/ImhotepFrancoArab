@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     title: "Imhotep FrancoArab — Write Arabic Without an Arabic Keyboard or Stickers",
     description:
       "No Arabic keyboard? No stickers needed. Type Franco-Arab anywhere on macOS and see live Arabic candidates directly under your cursor. 100% offline, open source (MIT).",
-    images: ["/logo.jpg"],
+    images: ["/logo.png"],
   },
 };
 

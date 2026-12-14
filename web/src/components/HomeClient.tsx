@@ -66,7 +66,7 @@ export function HomeClient() {
         <div className="container header-inner">
           <a href="#" className="brand-lockup">
             <Image
-              src="/logo.jpg"
+              src="/logo.png"
               alt="Imhotep FrancoArab emblem"
               width={40}
               height={40}
