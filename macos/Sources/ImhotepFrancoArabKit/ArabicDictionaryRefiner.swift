@@ -134,15 +134,17 @@ public final class ArabicDictionaryRefiner: @unchecked Sendable {
         }
         lock.unlock()
 
-        let range = NSSpellChecker.shared.checkSpelling(
-            of: word,
-            startingAt: 0,
-            language: language,
-            wrap: false,
-            inSpellDocumentWithTag: 0,
-            wordCount: nil
-        )
-        let valid = (range.location == NSNotFound)
+        let valid: Bool = runOnMainThread {
+            let range = NSSpellChecker.shared.checkSpelling(
+                of: word,
+                startingAt: 0,
+                language: self.language,
+                wrap: false,
+                inSpellDocumentWithTag: 0,
+                wordCount: nil
+            )
+            return range.location == NSNotFound
+        }
 
         lock.lock()
         if validWordCache.count >= maxCacheEntries {
@@ -164,13 +166,15 @@ public final class ArabicDictionaryRefiner: @unchecked Sendable {
         }
         lock.unlock()
 
-        let nsRange = NSRange(location: 0, length: (word as NSString).length)
-        let guesses = NSSpellChecker.shared.guesses(
-            forWordRange: nsRange,
-            in: word,
-            language: language,
-            inSpellDocumentWithTag: 0
-        ) ?? []
+        let guesses: [String] = runOnMainThread {
+            let nsRange = NSRange(location: 0, length: (word as NSString).length)
+            return NSSpellChecker.shared.guesses(
+                forWordRange: nsRange,
+                in: word,
+                language: self.language,
+                inSpellDocumentWithTag: 0
+            ) ?? []
+        }
 
         lock.lock()
         if guessesCache.count >= maxCacheEntries {
@@ -180,6 +184,15 @@ public final class ArabicDictionaryRefiner: @unchecked Sendable {
         lock.unlock()
 
         return guesses
+    }
+
+    private func runOnMainThread<T: Sendable>(_ work: @Sendable () -> T) -> T {
+        if Thread.isMainThread {
+            return work()
+        }
+        return DispatchQueue.main.sync {
+            work()
+        }
     }
 
     private func isPureArabic(_ text: String) -> Bool {

@@ -306,6 +306,7 @@ final class EventTapController {
     }
 
     var onActiveStateChanged: ((Bool) -> Void)?
+    var onAccessibilityRequired: (() -> Void)?
 
     init(core: CoreBridge, candidatePanel: CandidatePanelController, shortcut: ToggleShortcut) {
         self.core = core
@@ -336,6 +337,18 @@ final class EventTapController {
 
     func setActive(_ active: Bool, showToast: Bool = true) {
         guard isActive != active else { return }
+
+        if active {
+            // Never claim Active (gold icon) if Accessibility isn't granted or tap cannot start.
+            guard AXIsProcessTrusted() else {
+                onAccessibilityRequired?()
+                return
+            }
+            if runner == nil && !start() {
+                onAccessibilityRequired?()
+                return
+            }
+        }
 
         shared.lock.lock()
         let rawToFlush = (!active && !shared.buffer.isEmpty) ? shared.buffer : nil
@@ -376,16 +389,13 @@ final class EventTapController {
         }
 
         // Switch tap between `.defaultTap` (active) and `.listenOnly` (idle/background).
-        if runner == nil {
-            _ = start()
-        }
         runner?.reconfigure(active: active, shortcut: shortcut) { [weak self] succeeded in
             guard !succeeded, active else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.isActive else { return }
                 // Active .defaultTap failed (usually Accessibility permission missing/reset).
-                // Revert cleanly instead of silently pretending to be active.
                 self.setActive(false, showToast: false)
+                self.onAccessibilityRequired?()
             }
         }
 

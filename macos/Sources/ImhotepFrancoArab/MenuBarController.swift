@@ -29,6 +29,10 @@ final class MenuBarController: NSObject {
             self?.updateMenuLabels()
             self?.settingsVM?.isActive = active
         }
+
+        eventTap.onAccessibilityRequired = { [weak self] in
+            self?.openSettings()
+        }
     }
 
     private func configureStatusButton(active: Bool) {
