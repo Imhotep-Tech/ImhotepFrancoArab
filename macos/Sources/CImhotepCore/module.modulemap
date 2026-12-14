@@ -1,0 +1,5 @@
+module CImhotepCore {
+    header "../../../core/include/imhotep_core.h"
+    link "imhotep_core"
+    export *
+}

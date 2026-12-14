@@ -1,0 +1,110 @@
+# ==============================================================================
+# OS & File Manager Junk
+# ==============================================================================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*~
+
+# ==============================================================================
+# Editors & IDEs
+# ==============================================================================
+.vscode/
+.idea/
+.zed/
+*.swp
+*.swo
+*.iml
+*.sublime-project
+*.sublime-workspace
+
+# ==============================================================================
+# Rust (core/ and future Rust clients)
+# Note: Cargo.lock is intentionally tracked for reproducible builds & CI caching.
+# ==============================================================================
+**/target/
+**/*.rs.bk
+*.pdb
+
+# ==============================================================================
+# Swift & macOS (macos/)
+# ==============================================================================
+/macos/.build/
+.build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# ==============================================================================
+# Build & Distribution Artifacts
+# ==============================================================================
+/dist/
+*.app/
+*.dmg
+*.pkg
+*.msi
+*.msix
+
+# ==============================================================================
+# Node.js / Next.js / Vercel (web/)
+# ==============================================================================
+**/node_modules/
+/web/.next/
+/web/out/
+/web/build/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnp
+.pnp.*
+
+# ==============================================================================
+# Future Platforms (Android / Windows / Linux)
+# ==============================================================================
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+*.exe
+*.dll
+*.obj
+
+# ==============================================================================
+# Environment, Secrets & Signing Certificates
+# ==============================================================================
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*.mobileprovision
+
+# ==============================================================================
+# Logs, Coverage & Local Runtime Data
+# ==============================================================================
+*.log
+coverage/
+.coverage/
+user_learning.json
+custom_mappings.json

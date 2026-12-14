@@ -1,0 +1,24 @@
+# Normalize text files to LF across macOS, Linux, and Windows contributors
+* text=auto eol=lf
+
+# Shell scripts must always use LF
+*.sh text eol=lf
+
+# Windows scripts use CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary
+
+# Collapse lockfiles in GitHub PR diffs and exclude from language stats
+Cargo.lock linguist-generated=true
+package-lock.json linguist-generated=true

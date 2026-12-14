@@ -1,0 +1,19 @@
+[package]
+name = "imhotep-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Cross-platform offline Franco-Arab (Arabizi) transliteration engine for Imhotep FrancoArab"
+
+[lib]
+name = "imhotep_core"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Architecture & Contributor Guide
+    url: https://github.com/imhotep-tech/ImhotepFrancoArab/blob/main/CONTRIBUTING.md
+    about: Read how to contribute lexicons, phonology improvements, or new OS clients.
+  - name: AI Coding Agent Guide (AGENTS.md)
+    url: https://github.com/imhotep-tech/ImhotepFrancoArab/blob/main/AGENTS.md
+    about: Architecture invariants, FFI contracts, and build commands for AI coding agents.
