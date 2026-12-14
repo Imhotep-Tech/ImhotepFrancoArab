@@ -70,11 +70,15 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 </plist>
 EOF
 
-echo "==> [4/4] Ad-hoc code signing ${BUNDLE_DIR}..."
-codesign --force --deep --sign - "$BUNDLE_DIR"
-
-# Clear stale ad-hoc Accessibility TCC entry so macOS doesn't silently reject the rebuilt binary
-tccutil reset Accessibility tech.imhotep.francoarab >/dev/null 2>&1 || true
+if [[ -n "${DEVELOPER_ID:-}" ]]; then
+  echo "==> [4/4] Developer ID signing (Hardened Runtime) ${BUNDLE_DIR}..."
+  codesign --force --deep --options runtime --timestamp --sign "$DEVELOPER_ID" "$BUNDLE_DIR"
+else
+  echo "==> [4/4] Ad-hoc code signing ${BUNDLE_DIR}..."
+  codesign --force --deep --sign - "$BUNDLE_DIR"
+  # Clear stale ad-hoc Accessibility TCC entry so macOS doesn't silently reject the rebuilt binary
+  tccutil reset Accessibility tech.imhotep.francoarab >/dev/null 2>&1 || true
+fi
 
 echo ""
 echo "Built successfully: $BUNDLE_DIR"

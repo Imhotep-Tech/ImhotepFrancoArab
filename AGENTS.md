@@ -15,7 +15,8 @@ This file gives AI coding agents (Antigravity, Claude Code, Codex, Cursor, etc.)
 | `macos/Sources/ImhotepFrancoArabKit/` | Testable Swift library: `CoreBridge.swift`, `ArabicDictionaryRefiner.swift`, `ShortcutModel.swift`, `ShortcutDetector.swift`, `Theme.swift`. | Swift 6 |
 | `macos/Sources/ImhotepFrancoArab/` | Native macOS menu bar executable (`EventTapController`, `CaretLocator`, `CandidatePanel`, `ShortcutRecorderView`, `SettingsView`, `MenuBarController`, `AppDelegate`). | Swift 6 (AppKit + SwiftUI) |
 | `macos/Sources/ImhotepSelfTest/` | Zero-dependency Swift + FFI test runner (`swift run ImhotepSelfTest`). | Swift 6 |
-| `scripts/build_macos.sh` | Builds `core` (release) + `macos` (release), assembles `dist/ImhotepFrancoArab.app`, copies icons/data, ad-hoc signs, and resets stale TCC entry. | Bash |
+| `scripts/build_macos.sh` | Builds `core` (release) + `macos` (release), assembles `dist/ImhotepFrancoArab.app`, copies icons/data, signs (Developer ID if `DEVELOPER_ID` is set, otherwise ad-hoc), and resets stale TCC entry. | Bash |
+| `scripts/build_dmg.sh` | Packages `dist/ImhotepFrancoArab.app` + `/Applications` drag-and-drop link into a compressed `dist/ImhotepFrancoArab-macOS.dmg`, with optional Developer ID signing & `notarytool` notarization/stapling. | Bash |
 | `web/` | Interactive marketing & download website (Next.js App Router, deployed to Vercel under the **Imhotep Tech** team). | TypeScript / Next.js |
 | `assets/` | `logo.png` (1024×1024) and `AppIcon.icns` (Retina macOS iconset). | PNG / ICNS |
 

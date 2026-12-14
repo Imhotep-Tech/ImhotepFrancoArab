@@ -60,8 +60,14 @@
 git clone https://github.com/Imhotep-Tech/ImhotepFrancoArab.git
 cd ImhotepFrancoArab
 
+# Build the .app bundle
 ./scripts/build_macos.sh
 open dist/ImhotepFrancoArab.app
+
+# Or build a drag-and-drop macOS .dmg installer (optionally signed & notarized)
+./scripts/build_dmg.sh
+# With an Apple Developer ID certificate + notarytool profile (zero Gatekeeper warning):
+# DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE="imhotep-notary" ./scripts/build_dmg.sh
 ```
 
 ### First-Time Accessibility Setup
